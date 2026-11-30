@@ -6,7 +6,7 @@ previews/, and the README picks one with <picture>.
 
     python3 scripts/render_previews.py                      # read the live site (what the workflow runs)
     python3 scripts/render_previews.py --valuation-data ../valuation/site/data \
-        --tps-data ../TPS-Monte-Carlo-Simulation/site/data  # read local exports instead
+        --tps-data ../tps/site/data  # read local exports instead
 
 Standard library only.
 """
@@ -155,7 +155,7 @@ def tps_svg(t: dict, p: dict) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--valuation-data", default=SITE + "valuation/data/")
-    ap.add_argument("--tps-data", default=SITE + "TPS-Monte-Carlo-Simulation/data/")
+    ap.add_argument("--tps-data", default=SITE + "tps/data/")
     args = ap.parse_args()
     vsrc, tsrc = (s if s.startswith("http") else s.rstrip("/") + "/" for s in (args.valuation_data, args.tps_data))
 
