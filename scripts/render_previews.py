@@ -112,11 +112,15 @@ def valuation_svg(t: dict, company: dict, run: dict, cmp: dict) -> str:
 
 def tps_svg(t: dict, p: dict) -> str:
     share = p["kpis"]["weeks_meeting_every_requirement"]
+    # The best change the model tested (TPS Results, section 4), when the export has one.
+    risk = (p.get("insights") or {}).get("risk") or {}
+    best = next((c for c in risk.get("changes", []) if c.get("label") == risk.get("recommended")), None)
     days = [next(d for d in p["days"] if d["day"] == name) for name in DAYS]
     lo = max(0, min(min(d["available_p10"], d["needed"]) for d in days) - 1)
     hi = max(max(d["available_p90"], d["needed"]) for d in days) + 1
     top, bottom = 126, 200
     y = lambda v: bottom - (v - lo) / (hi - lo) * (bottom - top)
+    miss = lambda d: pct(1 - d["p_day_met"])   # the engine's day-met share, read as the Results page shows it
     c = t["tps"]
     left, right = 250, W - 28
     step = (right - left) / len(days)
@@ -125,9 +129,11 @@ def tps_svg(t: dict, p: dict) -> str:
         text(24, 120, "of simulated weeks meet", size=15, fill=t["ink"]),
         text(24, 140, "every requirement", size=15, fill=t["ink"]),
         text(24, 168, f"{p['unit_name']}, {p['scenario_label'].lower()}", size=12.5, fill=t["ink2"]),
-        text(24, 186, f"{p['simulation']['runs']:,} seeded runs, synthetic inputs", size=12.5, fill=t["ink2"]),
+        text(24, 186, f"Synthetic · {p['simulation']['runs']:,} seeded runs", size=12.5, fill=t["ink2"]),
+        *([text(24, 208, f"Best change: {best['label']}, {pct(best['probability_success'])}", size=12, fill=t["ink"], weight=600)] if best else []),
         text(left, 80, "Aircraft ready vs needed", size=12, fill=t["ink2"], weight=600),
         text(left, 98, "bar: middle 80% · dash: needed", size=11, fill=t["muted"]),
+        text(left, 113, "%: weeks the day misses its schedule", size=11, fill=t["muted"]),
     ]
     for i, d in enumerate(days):
         cx = left + step * (i + 0.5)
@@ -142,13 +148,15 @@ def tps_svg(t: dict, p: dict) -> str:
             f'stroke="{t["warning"] if flag else t["ink2"]}" stroke-width="2.5" stroke-dasharray="5 3"/>',
             text(cx, bottom + 18, d["day"], size=12, fill=t["warning"] if flag else t["ink2"], anchor="middle",
                  weight=600 if flag else 400),
+            text(cx, bottom + 33, miss(d), size=10.5, fill=t["warning"] if flag else t["muted"], anchor="middle"),
         ]
     body += [
-        text(24, 240, "Open Turn Pattern Sustainability →", size=13, fill=t["tps_text"], weight=600),
+        text(24, 240, "Open the model →", size=13, fill=t["tps_text"], weight=600),
     ]
-    said = "; ".join(f"{d['day']} {d['available_p10']:g} to {d['available_p90']:g} ready, {d['needed']} needed" for d in days)
+    said = "; ".join(f"{d['day']} {d['available_p10']:g} to {d['available_p90']:g} ready, {d['needed']} needed, misses in {miss(d)} of weeks" for d in days)
     label = (f"Turn Pattern Sustainability: {pct(share)} of simulated weeks meet every requirement "
-             f"({p['unit_name']}, {p['scenario_label'].lower()}, {p['simulation']['runs']:,} runs). {said}.")
+             f"(the {p['unit_name']}, synthetic, {p['scenario_label'].lower()}, {p['simulation']['runs']:,} runs). {said}."
+             + (f" Best change tested: {best['label']}, {pct(best['probability_success'])} of weeks." if best else ""))
     return card(t, label, "Turn Pattern Sustainability", body, c), label
 
 
